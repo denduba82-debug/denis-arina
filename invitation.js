@@ -1,7 +1,19 @@
 'use strict';
 const recipient=new URLSearchParams(location.search).get('to');
-const guest=recipient==='a7k2' ? {name:'Папа',hello:'Дорогой Папа!'} :
-            recipient==='m3f8' ? {name:'Мама',hello:'Дорогая Мама!'} : null;
+function guestForInvitation(id){
+ if(id==='a7k2')return {name:'Папа',hello:'Дорогой Папа!'};
+ if(id==='m3f8')return {name:'Мама',hello:'Дорогая Мама!'};
+ // The greeting travels with the invitation. No guest list is stored here.
+ const matches=/^([mf])-([A-Za-z0-9_-]{2,100})$/.exec(id||'');
+ if(!matches)return null;
+ try{
+  const bytes=atob(matches[2].replace(/-/g,'+').replace(/_/g,'/'));
+  const name=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(bytes,c=>c.charCodeAt(0)));
+  if(!/^[А-ЯЁа-яё]{1,28}(?:-[А-ЯЁа-яё]{1,18})?$/.test(name))return null;
+  return {name,hello:(matches[1]==='m'?'Дорогой ':'Дорогая ')+name+'!'};
+ }catch{return null}
+}
+const guest=guestForInvitation(recipient);
 const invitationText = {
  greeting: guest?.hello || 'Дорогой гость',
  message: ['будем рады видеть', 'тебя на нашей свадьбе'],
