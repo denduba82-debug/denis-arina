@@ -43,23 +43,9 @@ function drawSky(ctx, seconds, copy){
 }
 document.fonts.load('76px Vibes',invitationText.greeting).catch(()=>{});
 const get=id=>document.getElementById(id);
-const music=get('music');
-function playMusic(){
- if(!document.hidden && music.paused)music.play().catch(()=>{});
-}
-playMusic();
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden)music.pause();
- else playMusic();
-});
-window.addEventListener('pageshow',playMusic);
-document.addEventListener('click',playMusic,true);
 const paper=get('paper'), start=get('open'), hint=get('hint');
 const player=document.createElement('video');
-player.muted=true;
-player.defaultMuted=true;
 player.playsInline=true;
-player.setAttribute('muted','');
 player.setAttribute('playsinline','');
 player.setAttribute('webkit-playsinline','');
 player.disablePictureInPicture=true;
@@ -96,7 +82,7 @@ function tick(now,meta){
  request=player.requestVideoFrameCallback?player.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
 }
 function retry(){
- if(state==='arrived'||state==='idle')return;
+ if(state!=='playing')return;
  state='idle';
  snow.hidden=true;
  cancelTick();
@@ -120,11 +106,26 @@ player.addEventListener('error',retry);
 player.addEventListener('pause',()=>{
  if(!player.ended&&state==='playing'&&!document.hidden)player.play().catch(retry);
 });
+// Keep the element unlocked by the tap on the letter. Only one track can play at a time.
+function resumeMapMusic(){
+ if(state!=='map'||document.hidden||!player.paused)return;
+ if(player.error)player.load();
+ player.play().catch(()=>{}); // If required, retry on the next tap.
+}
+function startMapMusic(){
+ if(state!=='transition')return;
+ state='map';
+ player.loop=true;
+ player.src='music.mp3?v=celesta2';
+ resumeMapMusic();
+}
+document.addEventListener('click',resumeMapMusic,true);
 document.addEventListener('visibilitychange',()=>{
- if(state!=='playing')return;
- if(document.hidden)player.pause();
- else if(!player.ended)player.play().catch(retry);
+ if(document.hidden){player.pause();return}
+ if(state==='playing'&&!player.ended)player.play().catch(retry);
+ else resumeMapMusic();
 });
+window.addEventListener('pageshow',resumeMapMusic);
 // Flight follows media timestamps until the burst. The map then runs on the display clock.
 const burstAt=2.025;
 function winterTransition(makeCanvas){
@@ -367,8 +368,8 @@ player.addEventListener('playing',()=>{
  else setTimeout(prepareSnow,1200);
 },{once:true});
 player.addEventListener('ended',()=>{
- if(state==='arrived')return;
- state='arrived';
+ if(state!=='playing')return;
+ state='transition';
  clearTimeout(slow);
  cancelTick();
  story.inert=true;
@@ -389,6 +390,7 @@ player.addEventListener('ended',()=>{
   if(!stage.classList.contains('arrived')&&(reduced||t>=2.89)){
    stage.classList.add('arrived');
    map.inert=false;
+   startMapMusic();
    get('city').focus({preventScroll:true});
   }
   if(reduced||t>=5.75)document.querySelector('.glass').disabled=false;
@@ -494,4 +496,4 @@ preferences.addEventListener('submit',async event=>{
   sendDrink.textContent='Отправить';
  }
 });
-player.src='story-sky.mp4';
+player.src='story-sky.mp4?v=celesta2';
